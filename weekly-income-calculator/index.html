@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Income Calculator</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #e1e6ed;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --text: #1f2933;
+    --muted: #6b7280;
+    --green: #047857;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 22px 16px;
+    text-align: center;
+  }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: 6px 0 0; opacity: .9; font-size: .9rem; }
+  .wrap { max-width: 1050px; margin: 0 auto; padding: 18px 14px 60px; }
+
+  .day-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .day-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #eef2ff;
+    padding: 10px 16px;
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+  .day-head .daily-total { color: var(--green); font-weight: 700; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+  .field { display: flex; flex-direction: column; }
+  .field label {
+    font-size: .78rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  input, select {
+    padding: 8px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: .92rem;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+
+  .day-breakdown {
+    padding: 0 16px 14px;
+    font-size: .85rem;
+    color: var(--muted);
+  }
+  .day-breakdown span { display: inline-block; margin-right: 18px; }
+  .day-breakdown b { color: var(--text); }
+
+  .actions { text-align: center; margin: 8px 0 26px; }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 12px 26px;
+    transition: background .15s;
+  }
+  .btn-calc { background: var(--accent); color: #fff; }
+  .btn-calc:hover { background: var(--accent-dark); }
+  .btn-reset { background: #e5e7eb; color: #374151; margin-left: 10px; }
+  .btn-reset:hover { background: #d1d5db; }
+
+  .summary {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+  }
+  .summary h2 { margin: 0 0 16px; font-size: 1.25rem; }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 4px;
+    border-bottom: 1px dashed var(--border);
+    font-size: 1.02rem;
+  }
+  .summary-row:last-child { border-bottom: none; }
+  .summary-row .val { font-weight: 700; }
+  .summary-row.gross .val { color: var(--text); }
+  .summary-row.tax .val { color: #b91c1c; }
+  .summary-row.net {
+    font-size: 1.25rem;
+    background: #ecfdf5;
+    border-radius: 8px;
+    margin-top: 8px;
+    padding: 14px 12px;
+  }
+  .summary-row.net .val { color: var(--green); }
+
+  .tax-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-end;
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tax-controls .field { min-width: 170px; }
+  .note { font-size: .78rem; color: var(--muted); margin-top: 14px; }
+  .daily-summary-list { font-size: .9rem; margin: 4px 0 18px; }
+  .daily-summary-list div {
+    display: flex; justify-content: space-between;
+    padding: 5px 4px; border-bottom: 1px dotted var(--border);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Weekly Income Calculator</h1>
+  <p>Enter your shifts for each day, then click Calculate to see your gross and net weekly income.</p>
+</header>
+
+<div class="wrap">
+  <div id="days"></div>
+
+  <div class="actions">
+    <button class="btn-calc" onclick="calculate()">Calculate</button>
+    <button class="btn-reset" onclick="resetAll()">Reset</button>
+  </div>
+
+  <div class="summary">
+    <h2>Summary</h2>
+
+    <div class="tax-controls">
+      <div class="field">
+        <label for="taxMethod">Tax method</label>
+        <select id="taxMethod" onchange="calculate()">
+          <option value="au">Australia (resident income tax + 2% Medicare)</option>
+          <option value="flat">Simple flat rate (%)</option>
+          <option value="none">No tax (gross = net)</option>
+        </select>
+      </div>
+      <div class="field" id="flatRateField" style="display:none;">
+        <label for="flatRate">Flat tax rate (%)</label>
+        <input type="number" id="flatRate" value="20" min="0" max="100" step="0.5" oninput="calculate()">
+      </div>
+    </div>
+
+    <h3 style="margin:0 0 6px;font-size:1rem;">Daily income</h3>
+    <div class="daily-summary-list" id="dailySummary"></div>
+
+    <div class="summary-row gross">
+      <span>Total gross weekly income (before tax)</span>
+      <span class="val" id="grossOut">$0.00</span>
+    </div>
+    <div class="summary-row tax">
+      <span>Tax / deductions</span>
+      <span class="val" id="taxOut">$0.00</span>
+    </div>
+    <div class="summary-row net">
+      <span>Estimated net weekly income (after tax)</span>
+      <span class="val" id="netOut">$0.00</span>
+    </div>
+
+    <p class="note">
+      Net income is an <b>estimate only</b>. The Australia option annualises your weekly
+      gross (&times;52), applies 2024&ndash;25 resident income-tax brackets plus a 2% Medicare
+      levy, then divides back to a weekly figure. It does not account for offsets,
+      HELP/HECS, superannuation, or other personal circumstances. For exact figures,
+      check the ATO or your payslip.
+    </p>
+  </div>
+</div>
+
+<script>
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+// Pre-fill Monday with the example from the brief so users can see how it works.
+const EXAMPLE = {
+  Monday: { start:"11:00", end:"21:00", rate:"26.98", penalty:"25",
+            pStart:"18:00", pEnd:"21:00", breakStart:"18:30", breakEnd:"19:00" }
+};
+
+const PENALTY_OPTIONS = [
+  {v:"0",   t:"0% (normal rate)"},
+  {v:"25",  t:"25%"},
+  {v:"50",  t:"50%"},
+  {v:"100", t:"100%"},
+  {v:"150", t:"150%"},
+];
+
+// Build the list of selectable times in 24-hour "HH:MM" format,
+// in 15-minute steps (00:00, 00:15, ... 23:45).
+const TIME_STEP = 15; // minutes between options
+const TIME_VALUES = [];
+for (let m = 0; m < 24 * 60; m += TIME_STEP) {
+  const hh = String(Math.floor(m / 60)).padStart(2, "0");
+  const mm = String(m % 60).padStart(2, "0");
+  TIME_VALUES.push(`${hh}:${mm}`);
+}
+
+// Build a time dropdown's <option> list, marking `selected` if it matches.
+function timeOptions(selected) {
+  let html = `<option value="">-- select --</option>`;
+  html += TIME_VALUES.map(t =>
+    `<option value="${t}" ${t === selected ? "selected" : ""}>${t}</option>`).join("");
+  return html;
+}
+
+// Build the day cards.
+const daysEl = document.getElementById("days");
+DAYS.forEach(day => {
+  const ex = EXAMPLE[day] || {};
+  const penaltyOpts = PENALTY_OPTIONS.map(o =>
+    `<option value="${o.v}" ${o.v===(ex.penalty||"0")?"selected":""}>${o.t}</option>`).join("");
+
+  const card = document.createElement("div");
+  card.className = "day-card";
+  card.innerHTML = `
+    <div class="day-head">
+      <span>${day}</span>
+      <span class="daily-total" id="total-${day}">$0.00</span>
+    </div>
+    <div class="grid">
+      <div class="field"><label>Start time (24h)</label>
+        <select data-d="${day}" data-f="start" data-time="1">${timeOptions(ex.start||"")}</select></div>
+      <div class="field"><label>End time (24h)</label>
+        <select data-d="${day}" data-f="end" data-time="1">${timeOptions(ex.end||"")}</select></div>
+      <div class="field"><label>Hourly rate ($)</label>
+        <input type="number" step="0.01" min="0" data-d="${day}" data-f="rate"
+               placeholder="0.00" value="${ex.rate||""}"></div>
+      <div class="field"><label>Penalty rate</label>
+        <select data-d="${day}" data-f="penalty">${penaltyOpts}</select></div>
+      <div class="field"><label>Penalty applies from (24h)</label>
+        <select data-d="${day}" data-f="pStart" data-time="1">${timeOptions(ex.pStart||"")}</select></div>
+      <div class="field"><label>Penalty applies to (24h)</label>
+        <select data-d="${day}" data-f="pEnd" data-time="1">${timeOptions(ex.pEnd||"")}</select></div>
+      <div class="field"><label>Meal break start (unpaid, 24h)</label>
+        <select data-d="${day}" data-f="breakStart" data-time="1">${timeOptions(ex.breakStart||"")}</select></div>
+      <div class="field"><label>Meal break end (unpaid, 24h)</label>
+        <select data-d="${day}" data-f="breakEnd" data-time="1">${timeOptions(ex.breakEnd||"")}</select></div>
+    </div>
+    <div class="day-breakdown" id="bd-${day}"></div>
+  `;
+  daysEl.appendChild(card);
+});
+
+// ---- helpers ----------------------------------------------------------
+
+// "HH:MM" -> minutes from midnight, or null if empty/invalid.
+function toMin(t) {
+  if (!t || !/^\d{1,2}:\d{2}$/.test(t)) return null;
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function money(n) {
+  return "$" + n.toLocaleString("en-AU", {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function getField(day, f) {
+  const el = document.querySelector(`[data-d="${day}"][data-f="${f}"]`);
+  return el ? el.value : "";
+}
+
+// Returns true if minute `x` falls inside [start,end) given as minutes,
+// supporting periods that cross midnight (end <= start means +24h).
+function inPeriod(x, start, end) {
+  if (start === null || end === null) return false;
+  if (end > start) return x >= start && x < end;
+  if (end < start) return x >= start || x < end; // wraps midnight
+  return false; // zero-length
+}
+
+// ---- per-day calculation ---------------------------------------------
+
+function calcDay(day) {
+  const start = toMin(getField(day, "start"));
+  let end     = toMin(getField(day, "end"));
+  const rate  = parseFloat(getField(day, "rate")) || 0;
+  const penaltyPct = parseFloat(getField(day, "penalty")) || 0;
+  const pStart = toMin(getField(day, "pStart"));
+  let   pEnd   = toMin(getField(day, "pEnd"));
+  const bStart = toMin(getField(day, "breakStart"));
+  let   bEnd   = toMin(getField(day, "breakEnd"));
+
+  const empty = {normalMin:0, penaltyMin:0, breakMin:0, normalPay:0, penaltyPay:0, total:0, valid:false};
+  if (start === null || end === null || rate <= 0) return empty;
+
+  // Support overnight shifts: if end <= start, treat shift as crossing midnight.
+  let shiftEnd = end;
+  if (shiftEnd <= start) shiftEnd += 1440;
+
+  let normalMin = 0, penaltyMin = 0, breakMin = 0;
+  const pFactor = 1 + penaltyPct / 100;
+
+  // Walk the shift minute by minute (accurate and easy to follow).
+  for (let i = start; i < shiftEnd; i++) {
+    const x = i % 1440; // wall-clock minute of day
+
+    // Unpaid meal break -> excluded from paid hours entirely.
+    if (inPeriod(x, bStart, bEnd)) { breakMin++; continue; }
+
+    // Penalty period -> paid at penalty rate, otherwise normal rate.
+    if (penaltyPct > 0 && inPeriod(x, pStart, pEnd)) penaltyMin++;
+    else normalMin++;
+  }
+
+  const normalPay  = (normalMin  / 60) * rate;
+  const penaltyPay = (penaltyMin / 60) * rate * pFactor;
+  const total = normalPay + penaltyPay;
+
+  return {normalMin, penaltyMin, breakMin, normalPay, penaltyPay, total, valid:true,
+          rate, penaltyPct};
+}
+
+// ---- tax --------------------------------------------------------------
+
+// Australian 2024-25 resident income tax (annual), no offsets.
+function auAnnualTax(annual) {
+  let tax = 0;
+  if (annual > 18200) {
+    const brackets = [
+      [18200,  45000, 0.16],
+      [45000,  135000, 0.30],
+      [135000, 190000, 0.37],
+      [190000, Infinity, 0.45],
+    ];
+    for (const [lo, hi, r] of brackets) {
+      if (annual > lo) tax += (Math.min(annual, hi) - lo) * r;
+    }
+  }
+  // Simplified 2% Medicare levy (ignores low-income reduction thresholds).
+  if (annual > 26000) tax += annual * 0.02;
+  return tax;
+}
+
+function weeklyTax(grossWeekly) {
+  const method = document.getElementById("taxMethod").value;
+  if (method === "none") return 0;
+  if (method === "flat") {
+    const r = parseFloat(document.getElementById("flatRate").value) || 0;
+    return grossWeekly * (r / 100);
+  }
+  // Australia: annualise, tax, divide back.
+  const annual = grossWeekly * 52;
+  return auAnnualTax(annual) / 52;
+}
+
+// ---- main calculate ---------------------------------------------------
+
+function calculate() {
+  // Toggle the flat-rate input.
+  document.getElementById("flatRateField").style.display =
+    document.getElementById("taxMethod").value === "flat" ? "flex" : "none";
+
+  let gross = 0;
+  const dailyLines = [];
+
+  DAYS.forEach(day => {
+    const d = calcDay(day);
+    document.getElementById("total-" + day).textContent = money(d.total);
+    gross += d.total;
+
+    const bd = document.getElementById("bd-" + day);
+    if (d.valid) {
+      bd.innerHTML =
+        `<span>Normal paid hours: <b>${(d.normalMin/60).toFixed(2)}</b> &rarr; ${money(d.normalPay)}</span>` +
+        `<span>Penalty paid hours: <b>${(d.penaltyMin/60).toFixed(2)}</b> @ ${d.penaltyPct}% &rarr; ${money(d.penaltyPay)}</span>` +
+        `<span>Unpaid meal break: <b>${(d.breakMin/60).toFixed(2)}</b> hrs (excluded)</span>` +
+        `<span>Total: <b>${money(d.total)}</b></span>`;
+    } else {
+      bd.innerHTML = `<span>No shift entered (need start, end & hourly rate).</span>`;
+    }
+    dailyLines.push(`<div><span>${day}</span><span>${money(d.total)}</span></div>`);
+  });
+
+  // Daily income list in the summary.
+  document.getElementById("dailySummary").innerHTML = dailyLines.join("");
+
+  const tax = weeklyTax(gross);
+  const net = gross - tax;
+
+  document.getElementById("grossOut").textContent = money(gross);
+  document.getElementById("taxOut").textContent = money(tax);
+  document.getElementById("netOut").textContent = money(net);
+}
+
+function resetAll() {
+  // Clear hourly-rate inputs and all time dropdowns.
+  document.querySelectorAll('input[type="number"][data-f="rate"], select[data-time="1"]')
+    .forEach(el => { el.value = ""; });
+  // Penalty rate back to 0%.
+  document.querySelectorAll('select[data-f="penalty"]').forEach(el => el.value = "0");
+  calculate();
+}
+
+// Calculate once on load so the Monday example is shown immediately.
+calculate();
+</script>
+</body>
+</html>
